@@ -386,19 +386,11 @@ public class HomeController : Controller
     {
         var userName = _context.Users.Where(u => u.Id == 2).Select(u => u.UserName).FirstOrDefault();
 
-        var key = Guid.NewGuid().ToString("N");
-
         var html = "";
 
-        try
-        {
-            // Vulnerable as it compiles & executes user-supplied Razor (Razorlight Template Engine)
-            html = await razor.CompileRenderStringAsync(key, userName ?? "Null", new { });
-        }
-        catch (Exception e)
-        {
-            html = e.Message;
-        }
+        // Secure: the database-sourced userName is treated as plain data, never as a
+        // Razor template, so no user-controlled content is ever compiled or executed.
+        html = userName ?? "Null";
 
         ViewData["Html"] = html;
 
