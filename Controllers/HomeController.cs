@@ -257,14 +257,32 @@ public class HomeController : Controller
         var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
         Directory.CreateDirectory(uploads);
 
-        // Vulnerable filename concatenation
-        var filePath = Path.Combine(uploads, file.FileName);
+        // Secure: strip any client-supplied path information from the filename
+        // and confine the resolved destination to the uploads directory.
+        var safeFileName = Path.GetFileName(file.FileName ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(safeFileName) || safeFileName.Contains(".."))
+        {
+            return Content("Invalid file name.");
+        }
+
+        var fullUploadsDir = Path.GetFullPath(uploads);
+        var filePath = Path.GetFullPath(Path.Combine(fullUploadsDir, safeFileName));
+
+        // Reject any path that resolves outside the uploads directory.
+        if (!filePath.StartsWith(
+                fullUploadsDir + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return Content("Invalid file name.");
+        }
+
         using (var stream = new FileStream(filePath, FileMode.Create))
         {
             await file.CopyToAsync(stream);
         }
 
-        return Content($"File {file.FileName} uploaded successfully to /uploads.");
+        return Content($"File {safeFileName} uploaded successfully to /uploads.");
     }
 
     [HttpGet]
